@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{{ app_name }} — plant intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;450;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+<script src="{{ url_for('static', filename='marked.min.js') }}"></script>
+<style>
+  :root {
+    --bg-1: #eef0fb;  /* lavender   */
+    --bg-2: #e7ecfb;  /* pale blue  */
+    --bg-3: #f3ecf7;  /* blush      */
+    --bg-4: #e8f3f7;  /* cyan       */
+
+    --violet:      #5a48e8;
+    --violet-lite: #7a6cff;
+    --violet-deep: #4a3ac4;
+
+    --sage:  #3fbf8f;  /* plant / detection accent */
+    --coral: #e06a6a;  /* end / danger */
+
+    --ink:    #1e2030;
+    --muted:  #6b7088;
+    --faint:  #9aa0b5;
+
+    --surface:       rgba(255, 255, 255, 0.72);
+    --surface-solid: #ffffff;
+    --hairline:      rgba(30, 32, 48, 0.08);
+    --glass-border:  rgba(255, 255, 255, 0.7);
+
+    --shadow-card: 0 24px 70px -28px rgba(58, 50, 120, 0.45);
+    --shadow-soft: 0 10px 30px -14px rgba(58, 50, 120, 0.35);
+
+    --r-lg: 26px;
+    --r-md: 16px;
+    --r-pill: 999px;
+
+    --display: "Space Grotesk", system-ui, sans-serif;
+    --body: "Inter", system-ui, sans-serif;
+    --mono: "Space Mono", ui-monospace, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    font-family: var(--body);
+    color: var(--ink);
+    background:
+      radial-gradient(120% 90% at 12% 4%, var(--bg-3) 0%, transparent 55%),
+      radial-gradient(120% 100% at 92% 8%, var(--bg-4) 0%, transparent 50%),
+      radial-gradient(140% 120% at 80% 100%, var(--bg-3) 0%, transparent 55%),
+      linear-gradient(160deg, var(--bg-1) 0%, var(--bg-2) 50%, var(--bg-1) 100%);
+    background-attachment: fixed;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- header ---------- */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 22px 30px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-mark {
+    width: 40px; height: 40px;
+    border-radius: 13px;
+    background: linear-gradient(150deg, var(--violet-lite), var(--violet-deep));
+    display: grid; place-items: center;
+    box-shadow: 0 8px 20px -8px rgba(90, 72, 232, 0.7);
+  }
+  .brand-mark svg { width: 21px; height: 21px; }
+  .brand-name { font-family: var(--display); font-weight: 700; font-size: 1.05rem; letter-spacing: -0.01em; }
+  .brand-sub  { font-size: 0.78rem; color: var(--faint); margin-left: 2px; }
+
+  .status {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.02em;
+    text-transform: uppercase; color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--glass-border);
+    padding: 8px 14px; border-radius: var(--r-pill);
+    backdrop-filter: blur(10px);
+    box-shadow: var(--shadow-soft);
+  }
+  .status .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--sage); box-shadow: 0 0 0 0 rgba(63, 191, 143, 0.5);
+  }
+  .status[data-state="working"] .dot { background: var(--violet); animation: ping 1.4s ease-out infinite; }
+  .status[data-state="error"] .dot   { background: var(--coral); }
+  @keyframes ping {
+    0% { box-shadow: 0 0 0 0 rgba(90, 72, 232, 0.5); }
+    70% { box-shadow: 0 0 0 7px rgba(90, 72, 232, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(90, 72, 232, 0); }
+  }
+
+  .topbar-right { display: flex; align-items: center; gap: 10px; }
+  .info-btn {
+    width: 38px; height: 38px; flex: 0 0 auto;
+    display: grid; place-items: center; cursor: pointer;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--glass-border);
+    border-radius: 50%;
+    backdrop-filter: blur(10px);
+    box-shadow: var(--shadow-soft);
+    transition: color 0.2s ease, transform 0.18s ease;
+  }
+  .info-btn svg { width: 19px; height: 19px; }
+  .info-btn:hover { color: var(--violet); transform: translateY(-1px); }
+  .info-btn:focus-visible { outline: 3px solid rgba(90,72,232,0.5); outline-offset: 2px; }
+
+  /* how-to dialog */
+  .overlay {
+    position: fixed; inset: 0; z-index: 80;
+    display: grid; place-items: center; padding: 22px;
+    background: rgba(40, 38, 70, 0.32);
+    backdrop-filter: blur(6px);
+    opacity: 0; transition: opacity 0.22s ease;
+  }
+  .overlay[hidden] { display: none; }
+  .overlay.show { opacity: 1; }
+  .dialog {
+    position: relative;
+    width: 100%; max-width: 460px; text-align: left;
+    background: rgba(255, 255, 255, 0.92);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-card);
+    padding: 32px 30px 28px;
+    transform: translateY(10px) scale(0.985);
+    transition: transform 0.24s cubic-bezier(.2,.8,.2,1);
+  }
+  .overlay.show .dialog { transform: none; }
+  .dialog-close {
+    position: absolute; top: 16px; right: 16px;
+    width: 32px; height: 32px; border: none; cursor: pointer;
+    display: grid; place-items: center; color: var(--muted);
+    background: rgba(30,32,48,0.05); border-radius: 50%;
+    transition: background 0.2s ease, color 0.2s ease;
+  }
+  .dialog-close svg { width: 16px; height: 16px; }
+  .dialog-close:hover { background: rgba(30,32,48,0.1); color: var(--ink); }
+  .dialog-title { font-family: var(--display); font-weight: 600; font-size: 1.45rem; margin: 0 0 6px; letter-spacing: -0.015em; }
+  .dialog-lede { color: var(--muted); font-size: 0.95rem; margin: 0 0 22px; }
+
+  .steps { list-style: none; margin: 0 0 18px; padding: 0; display: flex; flex-direction: column; gap: 18px; }
+  .steps li { display: flex; gap: 14px; align-items: flex-start; }
+  .step-n {
+    flex: 0 0 auto; width: 30px; height: 30px;
+    display: grid; place-items: center;
+    font-family: var(--mono); font-weight: 700; font-size: 0.85rem; color: #fff;
+    background: linear-gradient(150deg, var(--violet-lite), var(--violet));
+    border-radius: 10px; margin-top: 1px;
+    box-shadow: 0 6px 14px -6px rgba(90,72,232,0.8);
+  }
+  .steps h3 { font-family: var(--display); font-weight: 600; font-size: 1rem; margin: 2px 0 4px; }
+  .steps p { color: var(--muted); font-size: 0.9rem; line-height: 1.55; margin: 0; }
+  .steps strong { color: var(--violet); }
+  .dialog-tip {
+    font-size: 0.85rem; color: #1f8a64;
+    background: rgba(63, 191, 143, 0.12);
+    border-radius: var(--r-md); padding: 11px 14px; margin: 0 0 20px;
+  }
+
+  /* ---------- shell ---------- */
+  .shell {
+    width: 100%;
+    max-width: 880px;
+    margin: 14px auto 60px;
+    padding: 0 22px;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-card);
+    backdrop-filter: blur(26px);
+    -webkit-backdrop-filter: blur(26px);
+    padding: 44px 40px 34px;
+    text-align: center;
+  }
+
+  /* ---------- orb (signature) ---------- */
+  .orb-wrap { display: grid; place-items: center; margin: 6px 0 26px; }
+  .orb {
+    position: relative;
+    width: 132px; height: 132px;
+    border-radius: 50%;
+    cursor: pointer;
+    background:
+      radial-gradient(circle at 36% 30%, #b9aefb 0%, #7a6cff 32%, var(--violet) 58%, var(--violet-deep) 100%);
+    box-shadow:
+      0 18px 50px -12px rgba(74, 58, 196, 0.6),
+      inset 0 -10px 22px rgba(35, 25, 110, 0.55),
+      inset 0 8px 18px rgba(255, 255, 255, 0.35);
+    display: grid; place-items: center;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    overflow: hidden;
+  }
+  .orb::after { /* glossy highlight */
+    content: "";
+    position: absolute; top: 14%; left: 22%;
+    width: 42%; height: 30%;
+    background: radial-gradient(circle, rgba(255,255,255,0.85), transparent 70%);
+    border-radius: 50%;
+    filter: blur(2px);
+    pointer-events: none;
+  }
+  .orb:hover { transform: translateY(-3px); }
+  .orb .icon { width: 38px; height: 38px; color: #fff; z-index: 2; opacity: 0.92; }
+  .orb .preview {
+    position: absolute; inset: 0;
+    object-fit: cover; width: 100%; height: 100%;
+    opacity: 0; transition: opacity 0.35s ease;
+    z-index: 1;
+  }
+  .orb.has-image .preview { opacity: 0.92; }
+  .orb.has-image .icon { display: none; }
+
+  /* rotating sweep ring while working */
+  .ring {
+    position: absolute; inset: -16px;
+    border-radius: 50%;
+    pointer-events: none;
+    opacity: 0;
+    background: conic-gradient(from 0deg, transparent 0 62%, rgba(122,108,255,0.85) 80%, transparent 88%);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+    transition: opacity 0.3s ease;
+  }
+  .drop-hint {
+    position: absolute; inset: -16px;
+    border-radius: 50%;
+    border: 2px dashed transparent;
+    pointer-events: none;
+    transition: border-color 0.2s ease;
+  }
+  .orb-wrap.dragover .drop-hint { border-color: var(--sage); }
+
+  [data-state="working"] .orb { animation: breathe 2.4s ease-in-out infinite; }
+  [data-state="working"] .ring { opacity: 1; animation: spin 1.1s linear infinite; }
+  @keyframes spin   { to { transform: rotate(360deg); } }
+  @keyframes breathe {
+    0%, 100% { box-shadow: 0 18px 50px -12px rgba(74,58,196,0.6), inset 0 -10px 22px rgba(35,25,110,0.55), inset 0 8px 18px rgba(255,255,255,0.35); }
+    50%      { box-shadow: 0 26px 70px -10px rgba(74,58,196,0.85), inset 0 -10px 22px rgba(35,25,110,0.55), inset 0 8px 18px rgba(255,255,255,0.45); }
+  }
+
+  /* ---------- hero text ---------- */
+  .eyebrow {
+    font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.22em;
+    text-transform: uppercase; color: var(--violet); margin-bottom: 10px;
+  }
+  h1 {
+    font-family: var(--display); font-weight: 600; font-size: 1.95rem;
+    letter-spacing: -0.02em; margin: 0 0 12px;
+  }
+  .lede { color: var(--muted); font-size: 0.97rem; line-height: 1.55; max-width: 42ch; margin: 0 auto; }
+
+  /* ---------- actions ---------- */
+  .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 28px 0 4px; }
+  .btn {
+    font-family: var(--body); font-weight: 600; font-size: 0.94rem;
+    border: none; cursor: pointer; border-radius: var(--r-pill);
+    padding: 13px 26px; display: inline-flex; align-items: center; gap: 9px;
+    transition: transform 0.18s ease, box-shadow 0.2s ease, background 0.2s ease;
+  }
+  .btn svg { width: 17px; height: 17px; }
+  .btn-primary {
+    color: #fff;
+    background: linear-gradient(135deg, var(--violet-lite), var(--violet));
+    box-shadow: 0 12px 26px -10px rgba(90, 72, 232, 0.8);
+  }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 16px 30px -10px rgba(90,72,232,0.9); }
+  .btn-ghost {
+    color: var(--violet); background: rgba(122, 108, 255, 0.1);
+  }
+  .btn-ghost:hover { background: rgba(122, 108, 255, 0.18); }
+  .btn-danger { color: var(--coral); background: rgba(224, 106, 106, 0.12); }
+  .btn-danger:hover { background: rgba(224, 106, 106, 0.2); }
+  .btn:focus-visible { outline: 3px solid rgba(90,72,232,0.5); outline-offset: 2px; }
+
+  .fineprint { font-size: 0.8rem; color: var(--faint); margin-top: 16px; }
+
+  /* ---------- results ---------- */
+  .results { display: none; margin-top: 30px; text-align: left; }
+  [data-state="done"] .results { display: block; }
+  [data-state="done"] #actions,
+  [data-state="done"] #fineprint { display: none; }
+
+  /* compact, viewport-fitting results panel */
+  [data-state="done"] .card {
+    max-height: calc(100vh - 92px);
+    max-height: calc(100dvh - 92px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 26px 30px 0;
+    scrollbar-width: thin;
+  }
+  [data-state="done"] .orb-wrap { margin: 2px 0 12px; }
+  [data-state="done"] .orb { width: 62px; height: 62px; }
+  [data-state="done"] .orb .icon { width: 22px; height: 22px; }
+  [data-state="done"] #eyebrow { margin-bottom: 4px; }
+  [data-state="done"] #headline { font-size: 1.5rem; margin-bottom: 4px; }
+  [data-state="done"] #lede { display: none; }
+  [data-state="done"] .results { margin-top: 14px; }
+  [data-state="done"] .report-box { max-height: none; overflow: visible; }
+  [data-state="done"] .report-actions {
+    position: sticky; bottom: 0;
+    margin: 16px -30px 0; padding: 16px 30px 18px;
+    background: linear-gradient(to top, var(--surface-solid) 80%, rgba(255, 255, 255, 0));
+  }
+
+  .divider { height: 1px; background: var(--hairline); margin: 4px 0 24px; }
+
+  .result-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+    margin-bottom: 18px;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.02em;
+    background: rgba(63, 191, 143, 0.13); color: #1f8a64;
+    padding: 6px 12px; border-radius: var(--r-pill);
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .chip .leaf { width: 12px; height: 12px; }
+  .result-thumb {
+    flex: 0 0 auto;
+    width: 96px; height: 96px; border-radius: var(--r-md);
+    object-fit: cover; box-shadow: var(--shadow-soft); display: none;
+  }
+
+  .section-label {
+    font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.18em;
+    text-transform: uppercase; color: var(--faint); margin: 24px 0 12px;
+  }
+
+  /* tabs */
+  .tabs { display: flex; gap: 6px; background: rgba(30,32,48,0.04); padding: 5px; border-radius: var(--r-pill); margin-bottom: 16px; }
+  .tab {
+    flex: 1; border: none; background: transparent; cursor: pointer;
+    font-family: var(--body); font-weight: 600; font-size: 0.82rem; color: var(--muted);
+    padding: 9px 6px; border-radius: var(--r-pill); transition: all 0.2s ease;
+  }
+  .tab[aria-selected="true"] { background: var(--surface-solid); color: var(--violet); box-shadow: var(--shadow-soft); }
+  .tab:focus-visible { outline: 2px solid rgba(90,72,232,0.5); outline-offset: 1px; }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* rendered markdown */
+  .md { color: #2a2d40; font-size: 0.95rem; line-height: 1.66; }
+  .md h1 { font-family: var(--display); font-size: 1.4rem; margin: 4px 0 10px; }
+  .md h2 { font-family: var(--display); font-size: 1.15rem; margin: 22px 0 8px; color: var(--ink); }
+  .md h3 { font-family: var(--display); font-size: 1rem; margin: 16px 0 6px; color: var(--violet-deep); }
+  .md p { margin: 0 0 12px; }
+  .md a { color: var(--violet); text-decoration: none; border-bottom: 1px solid rgba(90,72,232,0.3); }
+  .md strong { color: var(--ink); }
+  .md ul, .md ol { padding-left: 20px; margin: 0 0 12px; }
+  .md li { margin-bottom: 5px; }
+  .md img { max-width: 100%; border-radius: var(--r-md); margin: 12px 0; box-shadow: var(--shadow-soft); }
+  .md hr { border: none; border-top: 1px solid var(--hairline); margin: 18px 0; }
+  .md code { font-family: var(--mono); font-size: 0.85em; background: rgba(30,32,48,0.06); padding: 1px 6px; border-radius: 6px; }
+
+  .report-box {
+    background: rgba(255,255,255,0.55);
+    border: 1px solid var(--hairline);
+    border-radius: var(--r-md);
+    padding: 22px 24px;
+    max-height: 460px; overflow-y: auto;
+  }
+
+  .report-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 22px; }
+  .report-actions .btn { flex: 1; justify-content: center; min-width: 150px; }
+
+  /* tts row */
+  .tts-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+  .tts-label { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
+  .tts-select {
+    font-family: var(--body); font-size: 0.88rem; color: var(--ink);
+    background: var(--surface-solid); border: 1px solid var(--hairline);
+    border-radius: var(--r-pill); padding: 9px 14px; cursor: pointer;
+    box-shadow: var(--shadow-soft);
+  }
+  .tts-select:focus-visible { outline: 2px solid rgba(90,72,232,0.5); outline-offset: 1px; }
+  .tts-row .btn { min-width: 120px; }
+
+  /* ---------- end / completion ---------- */
+  .center-note {
+    display: none; text-align: center; padding: 40px 24px;
+  }
+  .center-note h2 { font-family: var(--display); font-weight: 600; }
+  .center-note p { color: var(--muted); }
+
+  /* ---------- toast ---------- */
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(20px);
+    background: var(--ink); color: #fff; padding: 13px 20px; border-radius: var(--r-pill);
+    font-size: 0.88rem; box-shadow: 0 16px 40px -12px rgba(0,0,0,0.5);
+    opacity: 0; pointer-events: none; transition: all 0.3s ease; z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .hidden-io { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  @media (max-width: 560px) {
+    .card { padding: 34px 22px 26px; }
+    h1 { font-size: 1.6rem; }
+    .brand-sub { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .orb, .ring, .status .dot { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/>
+          <path d="M2 21c0-3 1.85-5.36 5.08-6"/>
+        </svg>
+      </span>
+      <span>
+        <span class="brand-name">{{ app_name }}</span>
+        <span class="brand-sub">plant intelligence</span>
+      </span>
+    </div>
+    <div class="topbar-right">
+      <div class="status" id="status" data-state="ready">
+        <span class="dot"></span><span id="status-text">Ready</span>
+      </div>
+      <button class="info-btn" id="info-btn" aria-label="How to use {{ app_name }}" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="shell" id="shell" data-state="ready">
+    <section class="card" id="card">
+      <!-- scan orb -->
+      <div class="orb-wrap" id="orb-wrap">
+        <div class="orb" id="orb" role="button" tabindex="0" aria-label="Scan a plant photo">
+          <span class="ring"></span>
+          <span class="drop-hint"></span>
+          <img class="preview" id="preview" alt="" />
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/>
+            <circle cx="12" cy="13" r="3.5"/>
+          </svg>
+        </div>
+      </div>
+
+      <p class="eyebrow" id="eyebrow">Ready</p>
+      <h1 id="headline">What are you growing?</h1>
+      <p class="lede" id="lede">Drop a plant photo onto the orb — four agents identify it, research it, price it, and write you a report.</p>
+
+      <div class="actions" id="actions">
+        <button class="btn btn-primary" id="scan-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
+          Scan a plant
+        </button>
+        <button class="btn btn-ghost" id="camera-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3"/></svg>
+          Use camera
+        </button>
+      </div>
+      <p class="fineprint" id="fineprint">JPG or PNG · allow camera access when asked</p>
+
+      <input type="file" id="fileinput" class="hidden-io" accept="image/*" />
+
+      <!-- results -->
+      <div class="results" id="results">
+        <div class="divider"></div>
+
+        <div class="result-head">
+          <div>
+            <p class="section-label" style="margin-top:0">Identified</p>
+            <div class="chips" id="chips"></div>
+          </div>
+          <img class="result-thumb" id="result-thumb" alt="Annotated detection" />
+        </div>
+
+        <p class="section-label">Research</p>
+        <div class="tabs" role="tablist" id="tabs">
+          <button class="tab" role="tab" aria-selected="true"  data-tab="general">General</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="health">Health</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="season">Season</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="disease">Disease</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="price">Price</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="report">Report</button>
+        </div>
+        <div class="panel active md" id="panel-general"></div>
+        <div class="panel md" id="panel-health"></div>
+        <div class="panel md" id="panel-season"></div>
+        <div class="panel md" id="panel-disease"></div>
+        <div class="panel md" id="panel-price"></div>
+
+        <div class="panel" id="panel-report">
+          <div class="report-box md" id="report"></div>
+
+          <div class="tts-row">
+            <label class="tts-label" for="tts-lang">Speak in</label>
+            <select id="tts-lang" class="tts-select">
+              <option value="en">English</option>
+              <option value="hi">Hindi</option>
+              <option value="te">Telugu</option>
+              <option value="es">Spanish</option>
+              <option value="fr">French</option>
+              <option value="de">German</option>
+              <option value="ar">Arabic</option>
+              <option value="zh">Chinese</option>
+            </select>
+            <button class="btn btn-ghost" id="speak-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>
+              <span id="speak-label">Speak</span>
+            </button>
+            <audio id="tts-audio" class="hidden-io"></audio>
+          </div>
+
+          <div class="report-actions">
+            <button class="btn btn-primary" id="download-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+              Download PDF
+            </button>
+            <button class="btn btn-ghost" id="again-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+              Scan another
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- end confirm + completion live in the same shell -->
+    <section class="card center-note" id="completion">
+      <h2>Session ended</h2>
+      <p>Thanks for using {{ app_name }}. You can close this tab, or reload to start again.</p>
+    </section>
+  </main>
+
+  <!-- how-to-use dialog -->
+  <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="how-title" hidden>
+    <div class="dialog" id="dialog">
+      <button class="dialog-close" id="dialog-close" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+      <p class="eyebrow" style="margin-bottom:8px">Quick guide</p>
+      <h2 id="how-title" class="dialog-title">How to use {{ app_name }}</h2>
+      <p class="dialog-lede">Point it at a plant, get a researched report. Three steps.</p>
+
+      <ol class="steps">
+        <li>
+          <span class="step-n">1</span>
+          <div>
+            <h3>Add a plant photo</h3>
+            <p>Tap the orb or <strong>Scan a plant</strong> to pick a photo, drag one onto the orb, or use your camera. Analysis starts on its own — no extra clicks.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-n">2</span>
+          <div>
+            <h3>Let the agents work</h3>
+            <p>{{ app_name }} identifies the plant, then four AI agents research it: general info, health, growing season, and market price.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-n">3</span>
+          <div>
+            <h3>Read and download</h3>
+            <p>Browse the findings in the tabs, then <strong>Download report</strong> to save the full write-up as a file you can keep or share.</p>
+          </div>
+        </li>
+      </ol>
+
+      <p class="dialog-tip">Works best with a clear, close photo of a single plant or crop.</p>
+      <button class="btn btn-primary" id="dialog-ok" style="width:100%;justify-content:center;margin-top:6px">Got it</button>
+    </div>
+  </div>
+
+  <video id="camera-stream" autoplay playsinline class="hidden-io"></video>
+  <canvas id="camera-canvas" class="hidden-io"></canvas>
+  <div class="toast" id="toast"></div>
+
+<script>
+  const el = (id) => document.getElementById(id);
+  const APP_NAME = "{{ app_name }}";
+  const shell = el("shell"), statusEl = el("status"), statusText = el("status-text");
+  const orb = el("orb"), orbWrap = el("orb-wrap"), preview = el("preview");
+  const eyebrow = el("eyebrow"), headline = el("headline"), lede = el("lede");
+  const fileinput = el("fileinput");
+
+  let imageData = "";        // base64 (no prefix)
+  let reportMarkdown = "";   // for download
+  let lastResults = {};      // per-plant research
+  let stageTimer = null;
+
+  if (window.marked && window.marked.setOptions) { try { window.marked.setOptions({ breaks: true, gfm: true }); } catch (e) {} }
+
+  // Safe markdown -> HTML: uses marked if present, else a minimal fallback.
+  function mdToHtml(src) {
+    src = src || "";
+    if (window.marked && typeof window.marked.parse === "function") {
+      try { return window.marked.parse(src); } catch (e) {}
+    }
+    const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return src.split(/\n{2,}/).map((p) => "<p>" + esc(p).replace(/\n/g, "<br>") + "</p>").join("");
+  }
+
+  function setState(state) {
+    shell.dataset.state = state;
+    statusEl.dataset.state = (state === "working") ? "working" : (state === "error" ? "error" : "ready");
+  }
+  function setStatus(text) { statusText.textContent = text; }
+
+  function toast(msg) {
+    const t = el("toast");
+    t.textContent = msg; t.classList.add("show");
+    clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("show"), 4200);
+  }
+
+  function showPreview(dataUrl) {
+    preview.src = dataUrl;
+    orb.classList.add("has-image");
+  }
+
+  // ---- staged eyebrow while the agents run ----
+  const STAGES = ["Identifying", "Researching", "Pricing", "Writing report"];
+  function startStages() {
+    let i = 0;
+    eyebrow.textContent = STAGES[0];
+    setStatus("Working");
+    stageTimer = setInterval(() => {
+      i = Math.min(i + 1, STAGES.length - 1);
+      eyebrow.textContent = STAGES[i];
+    }, 4500);
+  }
+  function stopStages() { clearInterval(stageTimer); stageTimer = null; }
+
+  // ---- core analyze flow (auto-runs on image select) ----
+  function analyze() {
+    if (!imageData) { toast("Choose a plant photo first."); return; }
+    setState("working");
+    startStages();
+    headline.textContent = "On it…";
+    lede.textContent = "The agents are reading your photo and gathering everything they can find.";
+
+    fetch("/predict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image: imageData })
+    })
+      .then((r) => r.json())
+      .then((res) => {
+        stopStages();
+        if (res.error) { fail(res.error); return; }
+
+        const detected = res.detected_objects || [];
+        if (!detected.length) {
+          eyebrow.textContent = "No plants found";
+          headline.textContent = "Nothing detected";
+          lede.textContent = "Try a clearer, closer photo of a single plant or crop.";
+          setState("ready"); setStatus("Ready");
+          return;
+        }
+
+        renderResults(res);
+        eyebrow.textContent = "Report ready";
+        headline.textContent = detected.length === 1
+          ? capitalize(detected[0])
+          : detected.length + " plants identified";
+        lede.textContent = "Here's what the agents found. Download the full report below.";
+        setState("done"); setStatus("Done");
+      })
+      .catch((err) => { stopStages(); fail(err.message || "Request failed"); });
+  }
+
+  function fail(msg) {
+    setState("error"); setStatus("Error");
+    eyebrow.textContent = "Something went wrong";
+    headline.textContent = "Couldn't finish that";
+    lede.textContent = msg + " — check the server logs and try again.";
+    toast(msg);
+  }
+
+  function capitalize(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+
+  function renderResults(res) {
+    // chips
+    const chips = el("chips");
+    chips.innerHTML = "";
+    (res.detected_objects || []).forEach((p) => {
+      const c = document.createElement("span");
+      c.className = "chip";
+      c.innerHTML = '<svg class="leaf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/></svg>' + capitalize(p);
+      chips.appendChild(c);
+    });
+
+    // annotated thumbnail
+    const thumb = el("result-thumb");
+    if (res.image) { thumb.src = "data:image/jpeg;base64," + res.image; thumb.style.display = "block"; }
+    else { thumb.style.display = "none"; }
+
+    // research tabs (combine all plants per facet)
+    lastResults = res.research_results || {};
+    ["general", "health", "season", "disease", "price"].forEach((facet) => {
+      let md = "";
+      for (const plant in lastResults) {
+        const block = (lastResults[plant] && lastResults[plant][facet]) || "";
+        if (Object.keys(lastResults).length > 1) md += "## " + capitalize(plant) + "\n\n";
+        md += (block && block.trim() ? block : "_No data available._") + "\n\n";
+      }
+      el("panel-" + facet).innerHTML = mdToHtml(md || "_No data available._");
+    });
+
+    // synthesized report (markdown from the report agent)
+    reportMarkdown = res.summarized_report || "";
+    el("report").innerHTML = mdToHtml(reportMarkdown || "_No report available._");
+  }
+
+  // ---- tabs ----
+  el("tabs").addEventListener("click", (e) => {
+    const tab = e.target.closest(".tab");
+    if (!tab) return;
+    document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", "false"));
+    document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+    tab.setAttribute("aria-selected", "true");
+    el("panel-" + tab.dataset.tab).classList.add("active");
+  });
+
+  // ---- file input / drag-drop / camera ----
+  function loadFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      imageData = e.target.result.split(",")[1];
+      showPreview(e.target.result);
+      analyze();                       // minimal clicks: selecting runs it
+    };
+    reader.readAsDataURL(file);
+  }
+
+  el("scan-btn").addEventListener("click", () => fileinput.click());
+  orb.addEventListener("click", () => { if (shell.dataset.state !== "working") fileinput.click(); });
+  orb.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileinput.click(); } });
+  fileinput.addEventListener("change", function () { loadFile(this.files[0]); });
+
+  ["dragenter", "dragover"].forEach((ev) =>
+    orbWrap.addEventListener(ev, (e) => { e.preventDefault(); orbWrap.classList.add("dragover"); }));
+  ["dragleave", "drop"].forEach((ev) =>
+    orbWrap.addEventListener(ev, (e) => { e.preventDefault(); orbWrap.classList.remove("dragover"); }));
+  orbWrap.addEventListener("drop", (e) => {
+    const file = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) loadFile(file);
+  });
+
+  el("camera-btn").addEventListener("click", () => {
+    const video = el("camera-stream"), canvas = el("camera-canvas");
+    navigator.mediaDevices.getUserMedia({ video: true }).then((stream) => {
+      video.srcObject = stream;
+      toast("Hold steady — capturing in 3…");
+      setTimeout(() => {
+        canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+        canvas.getContext("2d").drawImage(video, 0, 0);
+        const url = canvas.toDataURL("image/jpeg");
+        imageData = url.split(",")[1];
+        showPreview(url);
+        stream.getTracks().forEach((t) => t.stop());
+        analyze();
+      }, 3000);
+    }).catch((err) => toast("Camera unavailable: " + err.message));
+  });
+
+  // ---- scan another (reset) ----
+  el("again-btn").addEventListener("click", () => {
+    imageData = ""; reportMarkdown = ""; lastResults = {};
+    orb.classList.remove("has-image"); preview.src = "";
+    eyebrow.textContent = "Ready";
+    headline.textContent = "What are you growing?";
+    lede.textContent = "Drop a plant photo onto the orb — four agents identify it, research it, price it, and write you a report.";
+    setState("ready"); setStatus("Ready");
+    el("card").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  // ---- download report as a PDF (server-side, high quality) ----
+  el("download-btn").addEventListener("click", () => {
+    if (!reportMarkdown) { toast("No report to download yet."); return; }
+    const plants = Object.keys(lastResults).map(capitalize).join(", ") || "Plant report";
+    const html = mdToHtml(reportMarkdown);
+    const btn = el("download-btn");
+    btn.disabled = true;
+    toast("Building PDF…");
+    fetch("/download-pdf", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ html: html, title: plants })
+    })
+      .then((r) => { if (!r.ok) throw new Error("PDF failed"); return r.blob(); })
+      .then((blob) => {
+        const stamp = new Date().toISOString().slice(0, 10);
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `${APP_NAME.toLowerCase()}-report-${stamp}.pdf`;
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(a.href);
+        toast("PDF downloaded.");
+      })
+      .catch((err) => toast("Couldn't build PDF: " + err.message))
+      .finally(() => { btn.disabled = false; });
+  });
+
+  // ---- speak the report (translate + OpenAI TTS) ----
+  el("speak-btn").addEventListener("click", () => {
+    if (!reportMarkdown) { toast("No report to read yet."); return; }
+    const audio = el("tts-audio");
+    // toggle off if already playing
+    if (!audio.paused && audio.currentTime > 0) {
+      audio.pause(); el("speak-label").textContent = "Speak"; return;
+    }
+    const lang = el("tts-lang").value;
+    const plain = el("report").textContent || reportMarkdown;
+    const btn = el("speak-btn");
+    btn.disabled = true;
+    el("speak-label").textContent = "Preparing…";
+    fetch("/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: plain, lang: lang })
+    })
+      .then((r) => { if (!r.ok) throw new Error("TTS failed"); return r.blob(); })
+      .then((blob) => {
+        audio.src = URL.createObjectURL(blob);
+        el("speak-label").textContent = "Playing…";
+        audio.play();
+        audio.onended = () => { el("speak-label").textContent = "Speak"; };
+      })
+      .catch((err) => { toast("Couldn't generate audio: " + err.message); el("speak-label").textContent = "Speak"; })
+      .finally(() => { btn.disabled = false; });
+  });
+
+  // ---- how-to dialog ----
+  const overlay = el("overlay");
+  let lastFocus = null;
+  function openHelp() {
+    lastFocus = document.activeElement;
+    overlay.hidden = false;
+    requestAnimationFrame(() => overlay.classList.add("show"));
+    el("dialog-ok").focus();
+    document.addEventListener("keydown", onHelpKey);
+  }
+  function closeHelp() {
+    overlay.classList.remove("show");
+    document.removeEventListener("keydown", onHelpKey);
+    setTimeout(() => { overlay.hidden = true; if (lastFocus) lastFocus.focus(); }, 220);
+  }
+  function onHelpKey(e) { if (e.key === "Escape") closeHelp(); }
+
+  el("info-btn").addEventListener("click", openHelp);
+  el("dialog-close").addEventListener("click", closeHelp);
+  el("dialog-ok").addEventListener("click", closeHelp);
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) closeHelp(); });
+
+  // first-visit nudge: open the guide once automatically
+  try {
+    if (!sessionStorage.getItem("ll_seen_help")) {
+      sessionStorage.setItem("ll_seen_help", "1");
+      setTimeout(openHelp, 600);
+    }
+  } catch (e) { /* storage unavailable — skip the auto-nudge */ }
+</script>
+</body>
+</html>

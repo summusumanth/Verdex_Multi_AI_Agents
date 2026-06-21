@@ -1,0 +1,30 @@
+# ---- Web app ----
+requests
+flask
+flask-cors
+python-dotenv
+
+# ---- Agent stack (LangChain 1.0 + Deep Agents) ----
+langchain>=1.0
+langgraph>=1.0
+langchain-openai
+deepagents
+
+# ---- OpenAI (translation + text-to-speech) ----
+openai
+
+# ---- Agent tool APIs ----
+exa-py
+
+# ---- PDF report export ----
+xhtml2pdf
+
+# ---- Computer vision (YOLOv5 detection at runtime) ----
+ultralytics
+torch
+torchvision
+opencv-python
+numpy
+
+# ---- Dev ----
+ipykernel
